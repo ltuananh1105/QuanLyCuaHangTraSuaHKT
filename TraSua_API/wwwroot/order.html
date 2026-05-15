@@ -1,0 +1,311 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Trà Sữa PRO</title>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI';
+            background: linear-gradient(135deg, #6a11cb, #2575fc);
+        }
+
+        .container {
+            max-width: 420px;
+            margin: auto;
+            padding: 15px;
+            background: #fff;
+            border-radius: 20px;
+        }
+
+        h2 {
+            text-align: center;
+            color: #2575fc;
+        }
+
+        input {
+            width: 95%;
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid #ccc;
+        }
+
+        .menu-container {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+
+        .menu-item {
+            display: flex;
+            gap: 10px;
+            background: #fff;
+            padding: 10px;
+            border-radius: 15px;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            animation: fadeIn 0.3s ease;
+        }
+
+            .menu-item img {
+                width: 70px;
+                height: 70px;
+                border-radius: 10px;
+            }
+
+        .menu-info {
+            flex: 1;
+        }
+
+            .menu-info p {
+                color: #ff5722;
+                font-weight: bold;
+            }
+
+        .add-btn {
+            background: #4caf50;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 6px 10px;
+            cursor: pointer;
+        }
+
+        .cart {
+            background: #f7f7f7;
+            padding: 10px;
+            border-radius: 15px;
+            margin-top: 10px;
+        }
+
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .qty-box {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+            .qty-box button {
+                width: 25px;
+                height: 25px;
+                border: none;
+                background: #2575fc;
+                color: white;
+                border-radius: 5px;
+            }
+
+        .remove {
+            color: red;
+            cursor: pointer;
+            margin-left: 5px;
+        }
+
+        .total {
+            font-weight: bold;
+            text-align: right;
+            margin-top: 5px;
+        }
+
+        #datMon {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 12px;
+            background: #2575fc;
+            color: white;
+            font-size: 16px;
+            margin-top: 10px;
+            cursor: pointer;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h2>🍹 Order Trà Sữa</h2>
+
+        <!--
+            QR code nên chứa URL dạng:
+            http://192.168.1.x:7042/order.html?ban=3
+            Khi đó ô "Số bàn" sẽ được điền tự động từ tham số URL.
+        -->
+        <input id="ban" type="number" placeholder="Số bàn" readonly>
+
+        <div id="menu" class="menu-container"></div>
+
+        <div class="cart">
+            <h3>🛒 Giỏ hàng</h3>
+            <div id="cartItems">Chưa có món</div>
+            <div id="total" class="total"></div>
+        </div>
+
+        <button id="datMon">Đặt món</button>
+    </div>
+
+    <script>
+        // =============================================
+        // CẤU HÌNH - chỉnh IP theo máy chủ thực tế
+        // =============================================
+        const API_BASE = "http://192.168.101.237:7042";
+
+        // =============================================
+        // Lấy maBan từ tham số URL: ?ban=3
+        // =============================================
+        const urlParams = new URLSearchParams(window.location.search);
+        const maBanFromURL = urlParams.get("ban");
+        if (maBanFromURL) {
+            document.getElementById("ban").value = maBanFromURL;
+        } else {
+            // Nếu không có tham số URL → cho phép nhập tay
+            document.getElementById("ban").removeAttribute("readonly");
+        }
+
+        let cart = [];
+
+        // =============================================
+        // LOAD MENU
+        // =============================================
+        fetch(`${API_BASE}/api/menu`)
+            .then(res => res.json())
+            .then(data => {
+                const menu = document.getElementById("menu");
+                data.forEach(item => {
+                    const div = document.createElement("div");
+                    div.className = "menu-item";
+                    div.innerHTML = `
+                            <img src="https://via.placeholder.com/100">
+                            <div class="menu-info">
+                                <h4>${item.tensanpham}</h4>
+                                <p>${item.dongia.toLocaleString()} đ</p>
+                            </div>
+                            <button class="add-btn"
+                                onclick="addToCart(${item.maMon ?? 1}, '${item.tensanpham}', ${item.dongia})">
+                                + Thêm
+                            </button>
+                        `;
+                    menu.appendChild(div);
+                });
+            })
+            .catch(() => alert("❌ Không load được menu!"));
+
+        // =============================================
+        // GIỎ HÀNG
+        // =============================================
+        function addToCart(maMon, name, price) {
+            const existing = cart.find(i => i.name === name);
+            if (existing) {
+                existing.qty++;
+            } else {
+                cart.push({ maMon, name, price, qty: 1 });
+            }
+            renderCart();
+        }
+
+        function renderCart() {
+            const div = document.getElementById("cartItems");
+            const totalDiv = document.getElementById("total");
+
+            if (cart.length === 0) {
+                div.innerHTML = "Chưa có món";
+                totalDiv.innerHTML = "";
+                return;
+            }
+
+            let total = 0;
+            div.innerHTML = "";
+            cart.forEach((item, index) => {
+                total += item.price * item.qty;
+                div.innerHTML += `
+                        <div class="cart-item">
+                            <div>
+                                ${item.name}
+                                <div class="qty-box">
+                                    <button onclick="changeQty(${index}, -1)">-</button>
+                                    <span>${item.qty}</span>
+                                    <button onclick="changeQty(${index}, 1)">+</button>
+                                </div>
+                            </div>
+                            <div>
+                                ${(item.price * item.qty).toLocaleString()} đ
+                                <span class="remove" onclick="removeItem(${index})">❌</span>
+                            </div>
+                        </div>
+                    `;
+            });
+            totalDiv.innerHTML = "Tổng: " + total.toLocaleString() + " đ";
+        }
+
+        function changeQty(index, change) {
+            cart[index].qty += change;
+            if (cart[index].qty <= 0) cart.splice(index, 1);
+            renderCart();
+        }
+
+        function removeItem(index) {
+            cart.splice(index, 1);
+            renderCart();
+        }
+
+        // =============================================
+        // ĐẶT MÓN — gửi kèm maBan lên API
+        // =============================================
+        document.getElementById("datMon").onclick = async () => {
+            const banVal = document.getElementById("ban").value;
+            if (!banVal) return alert("Vui lòng nhập số bàn!");
+            if (cart.length === 0) return alert("Giỏ hàng đang trống!");
+
+            const orderData = {
+                maBan: parseInt(banVal),   // ← THÊM MÃ BÀN
+                trangThai: "Mới",
+                chiTiet: cart.map(item => ({
+                    maMon: item.maMon,
+                    tenSP: item.name,
+                    soLuong: parseInt(item.qty),
+                    gia: parseFloat(item.price)
+                }))
+            };
+
+            try {
+                const res = await fetch(`${API_BASE}/api/donhang`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(orderData)
+                });
+
+                if (res.ok) {
+                    alert("✅ Đặt đơn thành công!");
+                    cart = [];
+                    renderCart();
+                } else {
+                    const errorMsg = await res.text();
+                    alert("Lỗi: " + errorMsg);
+                }
+            } catch (err) {
+                console.error("Lỗi kết nối:", err);
+                alert("Không thể kết nối đến máy chủ API");
+            }
+        };
+
+        renderCart();
+    </script>
+</body>
+</html>

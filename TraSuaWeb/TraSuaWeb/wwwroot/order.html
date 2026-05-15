@@ -1,0 +1,116 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Order Trà Sữa</title>
+    <style>
+        body {
+            font-family: Arial;
+            background: linear-gradient(135deg, #6a11cb, #2575fc);
+            color: white;
+            text-align: center;
+            margin: 0;
+        }
+
+        .container {
+            background: white;
+            color: black;
+            width: 300px;
+            margin: 80px auto;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+
+        h2 {
+            margin-bottom: 20px;
+        }
+
+        input, select {
+            width: 90%;
+            padding: 10px;
+            margin: 8px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            width: 95%;
+            padding: 12px;
+            margin-top: 10px;
+            background: #2575fc;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+            button:hover {
+                background: #1a5ed8;
+            }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>🍹 Order Trà Sữa</h2>
+        <input id="ban" type="number" placeholder="Số bàn">
+        <select id="mon">
+            <option value="">-- Chọn món --</option>
+        </select>
+        <input id="sl" type="number" placeholder="Số lượng">
+        <button onclick="dat()">Đặt món</button>
+        <p id="status" style="color:red;"></p>
+    </div>
+
+    <script>
+        // 🔹 Thay IP và port API của bạn ở đây
+        const apiURL = "https://192.168.1.7:7042/api/menu";
+
+        const status = document.getElementById("status");
+
+        // ========================
+        // Load menu từ API
+        // ========================
+        fetch(apiURL)
+            .then(res => {
+                if (!res.ok) throw new Error("HTTP error " + res.status);
+                return res.json();
+            })
+            .then(data => {
+                const select = document.getElementById("mon");
+                data.forEach(item => {
+                    const option = document.createElement("option");
+                    option.value = item.tensanpham;
+                    option.text = `${item.tensanpham} - ${item.dongia}đ`;
+                    select.add(option);
+                });
+                status.textContent = ""; // clear lỗi
+            })
+            .catch(err => {
+                console.error("Lỗi load menu:", err);
+                status.textContent = "Không load được menu. Kiểm tra API hoặc kết nối mạng.";
+            });
+
+        // ========================
+        // Đặt món
+        // ========================
+        function dat() {
+            let ban = document.getElementById("ban").value;
+            let mon = document.getElementById("mon").value;
+            let sl = document.getElementById("sl").value;
+
+            if (!ban || !mon || !sl) {
+                alert("Vui lòng nhập đầy đủ!");
+                return;
+            }
+
+            alert(`Đã nhận đơn!\nBàn: ${ban}\nMón: ${mon}\nSL: ${sl}`);
+
+            document.getElementById("ban").value = "";
+            document.getElementById("mon").value = "";
+            document.getElementById("sl").value = "";
+        }
+    </script>
+</body>
+</html>
